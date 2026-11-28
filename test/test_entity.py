@@ -4,6 +4,7 @@ Tests identity map, state tracking, and field access.
 
 from framework import Document, Folder, Report, Session, Store
 from pytest import raises
+from rich.text import Text
 
 from alchemizer import EntityIdDescriptor, ReadOnlyError, State
 
@@ -207,27 +208,59 @@ def test_descriptors(session: Session):
         document.owner = "you"
 
 
-def test_str(session: Session):
+def test_repr(session: Session):
     folder = Folder(folder_id="f1", session=session)
     document = Document(document_id="d1", session=session)
 
-    assert str(folder) == repr(folder) == "Folder(entity_id='f1')"
-    assert str(document) == "Document(d1)"
+    # __repr__ is safe: doesn't trigger model setup
+    assert str(folder) == repr(folder) == f"Folder(id='f1', obj_id={id(folder)})"
+    assert folder.repr(safe=True, brief=True) == f"Folder(id='f1', obj_id={id(folder)})"
+    assert repr(document) == f"Document(id='d1', folder=None, obj_id={id(document)})"
+    assert not folder._model.setup_done
+    assert not document._model.setup_done
 
     # not yet fetched
-    assert folder.str_summary.split("\n    ") == [
-        "Folder(entity_id='f1')",
+    assert folder.summary().split("\n    ") == [
+        "Folder(id='f1')",
         "CLEAN",
         "{name=?}",
     ]
 
+    # unsafe by default: triggers model setup
+    assert folder.repr() == "Folder(id='f1', name='Folder 1')"
+    assert folder._model.setup_done
+    assert repr(folder) == "Folder(id='f1', name='Folder 1')"
+    assert folder.repr(brief=True) == "Folder(id='f1')"
+
+    assert document.repr(brief=True) == "Document(title='Document 1', id='d1')"
+    assert (
+        repr(document)
+        == "Document(title='Document 1', id='d1', folder=Folder(id='f1'), folder_id='f1')"
+    )
+
     folder.name = "It's renamed"
-    assert folder.str_summary.split("\n    ") == [
-        "Folder(entity_id='f1')",
+    assert folder.summary().split("\n    ") == [
+        "Folder(id='f1')",
         "UPDATE",
-        "{name='Folder 1'->'It's renamed'}",
+        "{name='Folder 1'->\"It's renamed\"}",
     ]
 
     new = Folder("New", session=session)
     assert str(new._model) == "{name='New'}"
     assert "dirty_set" in str(session._cache)
+
+
+def test_repr_rich(session: Session):
+    folder = Folder("child:child:[bold]", session=session)
+    escaped = "child[none]:[/none]child[none]:[/none]\\[bold]"
+
+    assert folder.repr(rich=True) == (f"[bold]Folder[/bold](id=None, name='{escaped}')")
+
+    assert folder.summary(rich=True).split("\n    ") == [
+        "[bold]Folder[/bold](id=None)",
+        "[bright_green]CREATE[/bright_green]",
+        f"{{name='{escaped}'}}",
+    ]
+
+    # rendered text matches plain text, without emoji/markup interpretation
+    assert Text.from_markup(folder.repr(rich=True), emoji=True).plain == repr(folder)

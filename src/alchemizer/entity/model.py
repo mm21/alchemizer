@@ -117,14 +117,19 @@ class BaseEntityModel[BackingT, DriverT: BaseDriver](ABC):
         self._extensions = []
 
     def __repr__(self) -> str:
-        fields = []
+        return self.repr()
+
+    def repr(self, *, rich: bool = False) -> str:
+        """
+        Get a description of model fields, showing changes from backing store as
+        `backing->working`; fields not yet fetched are shown as `?`.
+
+        :param rich: Include Rich console markup, see {obj}`BaseEntity.repr`
+        """
+        fields: list[str] = []
 
         def get_field_str(value: Any) -> str:
-            return (
-                f"'{value.replace(" '", "\\' ")}'"
-                if isinstance(value, str)
-                else str(value)
-            )
+            return self.entity._repr_value(value, rich=rich)
 
         for field in self.update_fields:
             if self.backing_data is None:

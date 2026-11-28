@@ -26,12 +26,18 @@ readme = "README.md"
 requires-python = ">=3.12,<4.0"  # pyprojkit-managed
 version = "0.2.1"
 
+[project.optional-dependencies]
+rich = [
+  "rich>=15.0.0,<16"
+]
+
 [project.urls]
 homepage = "https://github.com/mm21/alchemizer"
 
 [dependency-groups]
 dev = [
-  "pyprojkit[all]>=0.9.0,<0.10.0"
+  "pyprojkit[all]>=0.9.0,<0.10.0",
+  "rich>=15.0.0,<16"
 ]
 
 [build-system]

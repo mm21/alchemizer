@@ -372,9 +372,14 @@ class Document(Entity[DocumentModel]):
     def _model_cls(self) -> type[DocumentModel]:
         return DocumentModel
 
-    @property
-    def _str_short(self) -> str:
-        return f"Document({self._entity_id})"
+    def _repr_fields(self, *, safe: bool, brief: bool) -> dict[str, Any]:
+        fields: dict[str, Any] = {}
+        if self._repr_setup_ok(safe):
+            fields["title"] = self.title
+        fields["id"] = self._entity_id
+        if not brief:
+            fields["folder"] = self._folder_obj
+        return fields
 
     @property
     def _dependencies(self) -> set[BaseEntity]:
