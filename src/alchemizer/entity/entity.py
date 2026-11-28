@@ -127,11 +127,8 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         # setup model if needed
         self._model.setup_check_init(backing_model, create)
 
-    def __str__(self):
+    def __repr__(self) -> str:
         return self.str_short
-
-    def __repr__(self):
-        return str(self)
 
     @property
     def state(self) -> State:

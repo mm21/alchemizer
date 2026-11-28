@@ -116,7 +116,7 @@ class BaseEntityModel[BackingT, DriverT: BaseDriver](ABC):
         self.driver = self.driver_cls(entity)
         self._extensions = []
 
-    def __str__(self):
+    def __repr__(self) -> str:
         fields = []
 
         def get_field_str(value: Any) -> str:

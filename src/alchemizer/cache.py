@@ -43,7 +43,7 @@ class Cache:
         self.entity_map = dict()
         self.dirty_set = set()
 
-    def __str__(self):
+    def __repr__(self) -> str:
         return f"Cache: entity_map={self.entity_map}, dirty_set={self.dirty_set}"
 
     def flush(self, entities: Iterable[BaseEntity] | None = None):
