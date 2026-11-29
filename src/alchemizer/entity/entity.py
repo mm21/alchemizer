@@ -6,6 +6,7 @@ identity map.
 from __future__ import annotations
 
 import builtins
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Set
 from graphlib import TopologicalSorter
@@ -32,6 +33,8 @@ __all__ = [
     "BaseEntity",
     "normalize_entities",
 ]
+
+_logger = logging.getLogger(__name__)
 
 
 class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
@@ -492,8 +495,7 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         """
         Commit changes to backing store for this entity.
         """
-        logger = self._session._logger
-        logger.debug(f"Flushing: {self.summary()}")
+        _logger.debug(f"Flushing: {self.summary()}")
 
         new_model: BackingT | None = None
         gen: Generator | None = None
@@ -505,7 +507,7 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
             pass
         elif self._is_orphan:
             # bail out if a dependency was abandoned
-            logger.warning(
+            _logger.warning(
                 f"Orphaned entity not being flushed since a dependency was abandoned: {self.summary()}"
             )
         else:
@@ -517,7 +519,7 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
                 ):
                     new_model, gen = self._model.flush(sorter)
             except self._session._tolerated_flush_errors as e:
-                logger.warning(
+                _logger.warning(
                     f"Flush failed, likely implicitly deleted by another operation: {self.summary()} ({type(e).__name__})"
                 )
             else:

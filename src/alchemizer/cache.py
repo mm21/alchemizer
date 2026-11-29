@@ -18,6 +18,8 @@ __all__ = [
     "Cache",
 ]
 
+_logger = logging.getLogger(__name__)
+
 
 class Cache:
     """
@@ -51,7 +53,6 @@ class Cache:
         Flush provided entities and all dependencies, or all dirty entities if entities
         not provided.
         """
-        logger = self._session._logger
         entities_ = entities if entities is not None else self.dirty_set
 
         # filter by dirty state
@@ -71,11 +72,11 @@ class Cache:
         self._validate(dirty_set - dirty_set_old)
 
         if not len(dirty_set):
-            logger.debug("No dirty entities to flush")
+            _logger.debug("No dirty entities to flush")
             return
 
-        if logger.isEnabledFor(logging.DEBUG):
-            logger.debug(
+        if _logger.isEnabledFor(logging.DEBUG):
+            _logger.debug(
                 f"Flushing {len(dirty_set)} entities: {self._session._get_summary(dirty_set)}"
             )
 
@@ -120,7 +121,7 @@ class Cache:
             assert entity is self.entity_map[entity._entity_id]
         else:
             self.entity_map[entity._entity_id] = entity
-            self._session._logger.debug(
+            _logger.debug(
                 f"Added to cache: entity_id={entity._entity_id}, type={type(entity)}"
             )
 

@@ -8,7 +8,6 @@ from __future__ import annotations
 import logging
 from contextlib import contextmanager
 from graphlib import TopologicalSorter
-from logging import Logger
 from typing import TYPE_CHECKING, Any, ClassVar, Generator, Iterable, Self, cast
 
 from .cache import Cache
@@ -21,6 +20,8 @@ __all__ = [
     "BaseSession",
     "SessionContainer",
 ]
+
+_logger = logging.getLogger(__name__)
 
 
 class BaseSession[EntityT: BaseEntity]:
@@ -52,11 +53,6 @@ class BaseSession[EntityT: BaseEntity]:
     Identity map and unit of work.
     """
 
-    _logger: Logger
-    """
-    Logger to use.
-    """
-
     __default_scope: ClassVar[type[BaseSession]]
     """
     Class which directly inherits this one, i.e. the framework's base session.
@@ -72,14 +68,11 @@ class BaseSession[EntityT: BaseEntity]:
         if BaseSession in cls.__bases__:
             cls.__default_scope = cls
 
-    def __init__(self, *, default: bool = False, logger: Logger | None = None):
+    def __init__(self, *, default: bool = False):
         """
         :param default: Register this as the default session; in this case, `session` \
             may be omitted from entity constructors
-        :param logger: Logger to use, or `None` to use a logger named after the \
-            framework's module
         """
-        self._logger = logger or logging.getLogger(type(self).__module__)
         self._cache = Cache(self)
 
         if default:
@@ -92,15 +85,15 @@ class BaseSession[EntityT: BaseEntity]:
         )
 
     def __enter__(self) -> Self:
-        self._logger.debug(f"Entering context: {self}")
+        _logger.debug(f"Entering context: {self}")
         return self
 
     def __exit__(self, exc_type, exc_val, traceback):
         if exc_type:
-            self._logger.error(f"Exiting context with error: {self}")
+            _logger.error(f"Exiting context with error: {self}")
             return
 
-        self._logger.debug(f"Exiting context: {self}")
+        _logger.debug(f"Exiting context: {self}")
 
         # flush pending changes
         self.flush()
