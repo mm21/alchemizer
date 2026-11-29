@@ -495,7 +495,7 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         """
         Commit changes to backing store for this entity.
         """
-        _logger.debug(f"Flushing: {self.summary()}")
+        _logger.debug("Flushing: %s", self.summary())
 
         new_model: BackingT | None = None
         gen: Generator | None = None
@@ -508,7 +508,8 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         elif self._is_orphan:
             # bail out if a dependency was abandoned
             _logger.warning(
-                f"Orphaned entity not being flushed since a dependency was abandoned: {self.summary()}"
+                "Orphaned entity not being flushed since a dependency was abandoned: %s",
+                self.summary(),
             )
         else:
             try:
@@ -520,7 +521,9 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
                     new_model, gen = self._model.flush(sorter)
             except self._session._tolerated_flush_errors as e:
                 _logger.warning(
-                    f"Flush failed, likely implicitly deleted by another operation: {self.summary()} ({type(e).__name__})"
+                    "Flush failed, likely implicitly deleted by another operation: %s (%s)",
+                    self.summary(),
+                    type(e).__name__,
                 )
             else:
                 if self._state is not State.DELETE:

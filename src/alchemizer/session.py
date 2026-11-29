@@ -85,15 +85,15 @@ class BaseSession[EntityT: BaseEntity]:
         )
 
     def __enter__(self) -> Self:
-        _logger.debug(f"Entering context: {self}")
+        _logger.debug("Entering context: %s", self)
         return self
 
     def __exit__(self, exc_type, exc_val, traceback):
         if exc_type:
-            _logger.error(f"Exiting context with error: {self}")
+            _logger.error("Exiting context with error: %s", self)
             return
 
-        _logger.debug(f"Exiting context: {self}")
+        _logger.debug("Exiting context: %s", self)
 
         # flush pending changes
         self.flush()

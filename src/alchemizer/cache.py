@@ -77,7 +77,9 @@ class Cache:
 
         if _logger.isEnabledFor(logging.DEBUG):
             _logger.debug(
-                f"Flushing {len(dirty_set)} entities: {self._session._get_summary(dirty_set)}"
+                "Flushing %d entities: %s",
+                len(dirty_set),
+                self._session._get_summary(dirty_set),
             )
 
         # create and populate topological sorter
@@ -122,7 +124,7 @@ class Cache:
         else:
             self.entity_map[entity._entity_id] = entity
             _logger.debug(
-                f"Added to cache: entity_id={entity._entity_id}, type={type(entity)}"
+                "Added to cache: entity_id=%s, type=%s", entity._entity_id, type(entity)
             )
 
     def _validate(self, entity_set: set[BaseEntity]):
