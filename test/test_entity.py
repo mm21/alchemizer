@@ -251,8 +251,8 @@ def test_repr(session: Session):
 
 
 def test_repr_rich(session: Session):
-    folder = Folder("child:child:[bold]", session=session)
-    escaped = "child[none]:[/none]child[none]:[/none]\\[bold]"
+    folder = Folder("child:[bold]", session=session)
+    escaped = "child:\\[bold]"
 
     assert folder.repr(rich=True) == (f"[bold]Folder[/bold](id=None, name='{escaped}')")
 
@@ -262,5 +262,6 @@ def test_repr_rich(session: Session):
         f"{{name='{escaped}'}}",
     ]
 
-    # rendered text matches plain text, without emoji/markup interpretation
-    assert Text.from_markup(folder.repr(rich=True), emoji=True).plain == repr(folder)
+    # rendered text matches plain text, without markup interpretation
+    assert Text.from_markup(folder.repr(rich=True)).plain == repr(folder)
+    assert Text.from_markup(folder.summary(rich=True)).plain == folder.summary()

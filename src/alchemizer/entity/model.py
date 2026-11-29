@@ -9,10 +9,13 @@ from abc import ABC, abstractmethod
 from graphlib import TopologicalSorter
 from typing import TYPE_CHECKING, Any, Callable, Generator, Literal, overload
 
+from .._repr import ReprT, assemble, join, to_str
 from ..session import BaseSession
 from ..state import State
 
 if TYPE_CHECKING:
+    from rich.text import Text
+
     from .entity import BaseEntity
     from .extension import StatefulExtension
 
@@ -126,41 +129,7 @@ class BaseEntityModel[BackingT, DriverT: BaseDriver](ABC):
 
         :param rich: Include Rich console markup, see {obj}`BaseEntity.repr`
         """
-        fields: list[str] = []
-
-        def get_field_str(value: Any) -> str:
-            return self.entity._repr_value(value, rich=rich)
-
-        for field in self.update_fields:
-            if self.backing_data is None:
-                if self.entity._is_create:
-                    backing = ""
-                else:
-                    backing = "?"
-            else:
-                backing = f"{get_field_str(self.backing_data[field])}"
-
-            if self.working_data is None or not self.is_changed:
-                working = ""
-            else:
-                if (
-                    self.backing_data is not None
-                    and self.backing_data[field] == self.working_data[field]
-                ):
-                    working = ""
-                else:
-                    if self.entity._is_create:
-                        arrow = ""
-                    else:
-                        arrow = "->"
-
-                    working = f"{arrow}{get_field_str(self.working_data[field])}"
-
-            fields.append(f"{field}={backing}{working}")
-
-        fields_str = ", ".join(fields)
-
-        return f"{{{fields_str}}}"
+        return to_str(self._repr_desc(rich=rich))
 
     @property
     @abstractmethod
@@ -502,6 +471,51 @@ class BaseEntityModel[BackingT, DriverT: BaseDriver](ABC):
         """
         assert field in self.default_fields
         return self.default_fields[field]
+
+    @overload
+    def _repr_desc(self, *, rich: Literal[True]) -> Text: ...
+    @overload
+    def _repr_desc(self, *, rich: Literal[False] = False) -> str: ...
+    @overload
+    def _repr_desc(self, *, rich: bool = False) -> ReprT: ...
+    def _repr_desc(self, *, rich: bool = False) -> ReprT:
+        """
+        Get description of model fields for `repr()`, as a `Text` object if rich.
+        """
+        fields: list[ReprT] = []
+
+        def get_field_desc(value: Any) -> ReprT:
+            return self.entity._repr_value(value, rich=rich)
+
+        for field in self.update_fields:
+            backing: ReprT
+            working: ReprT
+
+            if self.backing_data is None:
+                if self.entity._is_create:
+                    backing = ""
+                else:
+                    backing = "?"
+            else:
+                backing = get_field_desc(self.backing_data[field])
+
+            if self.working_data is None or not self.is_changed:
+                working = ""
+            else:
+                if (
+                    self.backing_data is not None
+                    and self.backing_data[field] == self.working_data[field]
+                ):
+                    working = ""
+                else:
+                    arrow = "" if self.entity._is_create else "->"
+                    working = assemble(
+                        arrow, get_field_desc(self.working_data[field]), rich=rich
+                    )
+
+            fields.append(assemble(f"{field}=", backing, working, rich=rich))
+
+        return assemble("{", join(", ", fields, rich=rich), "}", rich=rich)
 
 
 class ModelContainer:

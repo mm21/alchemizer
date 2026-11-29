@@ -9,11 +9,24 @@ import builtins
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Set
 from graphlib import TopologicalSorter
-from typing import Any, Generator, Self, Sequence, cast
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Generator,
+    Literal,
+    Self,
+    Sequence,
+    cast,
+    overload,
+)
 
+from .._repr import ReprT, assemble, join, styled, to_str
 from ..session import BaseSession, SessionContainer
 from ..state import State
 from .model import BaseEntityModel, ModelContainer
+
+if TYPE_CHECKING:
+    from rich.text import Text
 
 __all__ = [
     "BaseEntity",
@@ -155,32 +168,9 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         requiring it are omitted and the object's `id()` is included as `obj_id`
         :param brief: Only include main fields
         :param rich: Include [Rich](https://github.com/Textualize/rich) console markup \
-        for colorized output, escaping text which would otherwise be interpreted as \
-        markup or emoji codes; requires the `rich` extra
+        for colorized output; requires the `rich` extra
         """
-        fields = self._repr_fields(safe=safe, brief=brief)
-
-        if not brief:
-            fields.setdefault(self._model.entity_id_field, self._entity_id)
-
-            if self._repr_setup_ok(safe):
-                for field in self._model.update_fields:
-                    if field not in fields:
-                        fields[field] = self._model.get_field(
-                            field, object, allow_none=True
-                        )
-
-        if not self._repr_setup_ok(safe):
-            fields["obj_id"] = id(self)
-
-        name = type(self).__name__
-        fields_str = ", ".join(
-            f"{field}={self._repr_value(value, safe=safe, rich=rich)}"
-            for field, value in fields.items()
-        )
-
-        name_str = f"[bold]{name}[/bold]" if rich else name
-        return f"{name_str}({fields_str})"
+        return to_str(self._repr_desc(safe=safe, brief=brief, rich=rich))
 
     def summary(self, *, rich: bool = False) -> str:
         """
@@ -188,15 +178,18 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         values.
 
         :param rich: Include [Rich](https://github.com/Textualize/rich) console markup \
-        for colorized output, escaping text which would otherwise be interpreted as \
-        markup or emoji codes
+        for colorized output; requires the `rich` extra
         """
         indent = f"\n{' '*4}"
-        return indent.join(
-            [self.repr(brief=True, rich=rich)]
-            + self._summary_extra_pre(rich=rich)
-            + [self._repr_state(rich=rich), self._model.repr(rich=rich)]
-            + self._summary_extra_post(rich=rich)
+        return to_str(
+            join(
+                indent,
+                [self._repr_desc(brief=True, rich=rich)]
+                + self._summary_extra_pre(rich=rich)
+                + [self._repr_state(rich=rich), self._model._repr_desc(rich=rich)]
+                + self._summary_extra_post(rich=rich),
+                rich=rich,
+            )
         )
 
     def flush(self):
@@ -263,40 +256,107 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         """
         return not safe or self._model.setup_done
 
-    def _repr_value(self, value: Any, *, safe: bool = False, rich: bool = False) -> str:
+    @overload
+    def _repr_desc(
+        self, *, safe: bool = False, brief: bool = False, rich: Literal[True]
+    ) -> Text: ...
+    @overload
+    def _repr_desc(
+        self, *, safe: bool = False, brief: bool = False, rich: Literal[False] = False
+    ) -> str: ...
+    @overload
+    def _repr_desc(
+        self, *, safe: bool = False, brief: bool = False, rich: bool = False
+    ) -> ReprT: ...
+    def _repr_desc(
+        self, *, safe: bool = False, brief: bool = False, rich: bool = False
+    ) -> ReprT:
         """
-        Get description of a value for use in `repr()` and summaries.
+        Get description of this entity for `repr()`, as a `Text` object if rich.
+        """
+        fields = self._repr_fields(safe=safe, brief=brief)
+
+        if not brief:
+            fields.setdefault(self._model.entity_id_field, self._entity_id)
+
+            if self._repr_setup_ok(safe):
+                for field in self._model.update_fields:
+                    if field not in fields:
+                        fields[field] = self._model.get_field(
+                            field, object, allow_none=True
+                        )
+
+        if not self._repr_setup_ok(safe):
+            fields["obj_id"] = id(self)
+
+        fields_desc = join(
+            ", ",
+            (
+                assemble(
+                    f"{field}=",
+                    self._repr_value(value, safe=safe, rich=rich),
+                    rich=rich,
+                )
+                for field, value in fields.items()
+            ),
+            rich=rich,
+        )
+
+        return assemble(
+            styled(type(self).__name__, "bold", rich=rich),
+            "(",
+            fields_desc,
+            ")",
+            rich=rich,
+        )
+
+    @overload
+    def _repr_value(
+        self, value: Any, *, safe: bool = False, rich: Literal[True]
+    ) -> Text: ...
+    @overload
+    def _repr_value(
+        self, value: Any, *, safe: bool = False, rich: Literal[False] = False
+    ) -> str: ...
+    @overload
+    def _repr_value(
+        self, value: Any, *, safe: bool = False, rich: bool = False
+    ) -> ReprT: ...
+    def _repr_value(
+        self, value: Any, *, safe: bool = False, rich: bool = False
+    ) -> ReprT:
+        """
+        Get description of a value for use in `repr()` and summaries, as a `Text` object
+        if rich.
         """
         if isinstance(value, BaseEntity):
-            return value.repr(safe=safe, brief=True, rich=rich)
+            return value._repr_desc(safe=safe, brief=True, rich=rich)
 
-        value_str = builtins.repr(value)
+        return builtins.repr(value)
 
-        if not rich:
-            return value_str
-
-        return _escape_markup(value_str)
-
-    def _repr_state(self, *, rich: bool = False) -> str:
+    @overload
+    def _repr_state(self, *, rich: Literal[True]) -> Text: ...
+    @overload
+    def _repr_state(self, *, rich: Literal[False] = False) -> str: ...
+    @overload
+    def _repr_state(self, *, rich: bool = False) -> ReprT: ...
+    def _repr_state(self, *, rich: bool = False) -> ReprT:
         """
-        Get description of current state for use in summary.
+        Get description of current state for use in summary, as a `Text` object if rich.
         """
-        if not rich:
-            return self._state.name
+        return styled(self._state.name, _STATE_STYLES[self._state], rich=rich)
 
-        color = _STATE_COLORS[self._state]
-        return f"[{color}]{self._state.name}[/{color}]"
-
-    def _summary_extra_pre(self, *, rich: bool = False) -> list[str]:
+    def _summary_extra_pre(self, *, rich: bool = False) -> list[ReprT]:
         """
-        Get extra lines to be inserted at beginning of summary.
+        Get extra lines to be inserted at beginning of summary, as `Text` objects if
+        rich.
         """
         _ = rich
         return []
 
-    def _summary_extra_post(self, *, rich: bool = False) -> list[str]:
+    def _summary_extra_post(self, *, rich: bool = False) -> list[ReprT]:
         """
-        Get extra lines to be inserted at end of summary.
+        Get extra lines to be inserted at end of summary, as `Text` objects if rich.
         """
         _ = rich
         return []
@@ -532,23 +592,12 @@ def normalize_entities[T: BaseEntity](entities: T | Iterable[T]) -> list[T]:
     return [entities] if isinstance(entities, BaseEntity) else list(entities)
 
 
-_STATE_COLORS = {
+_STATE_STYLES = {
     State.CLEAN: "cyan",
     State.CREATE: "bright_green",
     State.UPDATE: "bright_yellow",
     State.DELETE: "red",
 }
 """
-Colors used for entity states in rich output.
+Styles used for entity states in rich output.
 """
-
-
-def _escape_markup(text: str) -> str:
-    """
-    Escape text for inclusion in Rich console markup, additionally preventing emoji
-    codes like `:child:` from being replaced.
-    """
-    from rich.markup import escape
-
-    # wrap colons in a no-op style tag so no emoji code can span them
-    return "[none]:[/none]".join(escape(part) for part in text.split(":"))
