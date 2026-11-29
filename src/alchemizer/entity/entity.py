@@ -184,10 +184,13 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         return to_str(
             join(
                 indent,
-                [self._repr_desc(brief=True, rich=rich)]
-                + self._summary_extra_pre(rich=rich)
-                + [self._repr_state(rich=rich), self._model._repr_desc(rich=rich)]
-                + self._summary_extra_post(rich=rich),
+                [
+                    self._repr_desc(brief=True, rich=rich),
+                    *self._summary_extra_pre(rich=rich),
+                    self._repr_state(rich=rich),
+                    self._model._repr_desc(rich=rich),
+                    *self._summary_extra_post(rich=rich),
+                ],
                 rich=rich,
             )
         )
@@ -346,7 +349,13 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         """
         return styled(self._state.name, _STATE_STYLES[self._state], rich=rich)
 
-    def _summary_extra_pre(self, *, rich: bool = False) -> list[ReprT]:
+    @overload
+    def _summary_extra_pre(self, *, rich: Literal[True]) -> Sequence[Text]: ...
+    @overload
+    def _summary_extra_pre(self, *, rich: Literal[False] = False) -> Sequence[str]: ...
+    @overload
+    def _summary_extra_pre(self, *, rich: bool = False) -> Sequence[ReprT]: ...
+    def _summary_extra_pre(self, *, rich: bool = False) -> Sequence[ReprT]:
         """
         Get extra lines to be inserted at beginning of summary, as `Text` objects if
         rich.
@@ -354,7 +363,13 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         _ = rich
         return []
 
-    def _summary_extra_post(self, *, rich: bool = False) -> list[ReprT]:
+    @overload
+    def _summary_extra_post(self, *, rich: Literal[True]) -> Sequence[Text]: ...
+    @overload
+    def _summary_extra_post(self, *, rich: Literal[False] = False) -> Sequence[str]: ...
+    @overload
+    def _summary_extra_post(self, *, rich: bool = False) -> Sequence[ReprT]: ...
+    def _summary_extra_post(self, *, rich: bool = False) -> Sequence[ReprT]:
         """
         Get extra lines to be inserted at end of summary, as `Text` objects if rich.
         """
