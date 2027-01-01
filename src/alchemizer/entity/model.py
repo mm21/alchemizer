@@ -6,8 +6,9 @@ the backing store.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Generator
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING, Any, Callable, Generator, Literal, overload
+from typing import TYPE_CHECKING, Any, Literal, overload
 
 from ..session import BaseSession
 from ..state import State
@@ -137,11 +138,13 @@ class BaseEntityModel[BackingT, DriverT: BaseDriver](ABC):
             else:
                 backing = get_field_str(self.backing_data[field])
 
-            if self.working_data is None or not self.is_changed:
-                working = ""
-            elif (
-                self.backing_data is not None
-                and self.backing_data[field] == self.working_data[field]
+            if (
+                self.working_data is None
+                or not self.is_changed
+                or (
+                    self.backing_data is not None
+                    and self.backing_data[field] == self.working_data[field]
+                )
             ):
                 working = ""
             else:
@@ -259,7 +262,7 @@ class BaseEntityModel[BackingT, DriverT: BaseDriver](ABC):
         """
         assert self.backing_data
         assert self.working_data
-        fields = dict()
+        fields = {}
 
         for field in self.update_fields:
             if self.backing_data[field] != self.working_data[field]:
@@ -457,12 +460,11 @@ class BaseEntityModel[BackingT, DriverT: BaseDriver](ABC):
         else:
             assert new_model is None
 
-        if self.entity._state is State.CREATE:
-            # set entity id if needed
-            if self.entity._entity_id is None:
-                assert new_model is not None
-                entity_id = self.to_backing_data(new_model)[self.entity_id_field]
-                self.entity._set_entity_id(entity_id)
+        # set entity id if needed
+        if self.entity._state is State.CREATE and self.entity._entity_id is None:
+            assert new_model is not None
+            entity_id = self.to_backing_data(new_model)[self.entity_id_field]
+            self.entity._set_entity_id(entity_id)
 
         return (new_model, gen)
 

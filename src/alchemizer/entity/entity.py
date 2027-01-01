@@ -6,11 +6,12 @@ identity map.
 from __future__ import annotations
 
 import builtins
+import contextlib
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Set
+from collections.abc import Generator, Iterable, Sequence, Set
 from graphlib import TopologicalSorter
-from typing import Any, Generator, Self, Sequence, cast
+from typing import Any, Self, cast
 
 from ..session import BaseSession, SessionContainer
 from ..state import State
@@ -114,9 +115,9 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         # skip init if already done, but update model if needed
         if self._init_done:
             assert self._entity_id == entity_id
-            assert (
-                self._session is session
-            ), f"Attempt to associate new session {session} with entity having existing session {self._session}"
+            assert self._session is session, (
+                f"Attempt to associate new session {session} with entity having existing session {self._session}"
+            )
 
             self._model.setup_check_init(backing_model)
             return
@@ -203,7 +204,7 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         :param rich: Include [Rich](https://github.com/Textualize/rich) console markup \
         for colorized output; requires the `rich` extra
         """
-        indent = f"\n{' '*4}"
+        indent = f"\n{' ' * 4}"
         return indent.join(
             [
                 self.repr(brief=True, rich=rich),
@@ -481,10 +482,8 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
 
         # continue flush sequence, if needed by driver
         if gen is not None:
-            try:
+            with contextlib.suppress(StopIteration):
                 next(gen)
-            except StopIteration:
-                pass
 
     def _check_state(self):
         """
@@ -528,9 +527,9 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
         if self._state is not state:
             if self._is_clean:
                 # clean -> dirty transition: add to dirty set
-                assert (
-                    self not in self._session._cache.dirty_set
-                ), f"Already in dirty_set with state {self.state}: {self}"
+                assert self not in self._session._cache.dirty_set, (
+                    f"Already in dirty_set with state {self.state}: {self}"
+                )
                 self._session._cache.dirty_set.add(self)
             else:
                 # dirty -> dirty transition: make sure already in dirty set

@@ -1,8 +1,10 @@
 import os
 import sys
-from typing import Generator
+from collections.abc import Generator
 
 from pytest import fixture
+
+pytest_plugins = ["pyprojkit.pytest"]
 
 # enable import of modules in test folder
 sys.path.insert(0, os.path.dirname(__file__))
