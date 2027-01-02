@@ -56,8 +56,11 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
     - `BackingT`: Type of object received from backing store for this entity
     """
 
-    # unique id
     _entity_id: str | None = None
+    """
+    Unique id, or `None` if not known yet: an entity instantiated without an id gets it
+    from the record returned by the backing store once it's created there.
+    """
 
     # init state
     _init_done: bool = False
@@ -86,7 +89,7 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
 
             # sanity check: cached object can be subclass or superclass
             # - enables an entity to be equivalently instantiated using a more specific
-            # subclass, e.g. one which declaratively defines its fields
+            # subclass
             assert isinstance(entity, cls) or issubclass(cls, type(entity))
 
             if cls is not type(entity) and issubclass(cls, type(entity)):
@@ -342,22 +345,37 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
 
     @property
     def _is_clean(self) -> bool:
+        """
+        Whether this entity has no pending changes.
+        """
         return self._state is State.CLEAN
 
     @property
     def _is_dirty(self) -> bool:
+        """
+        Whether this entity has pending changes, i.e. needs to be flushed.
+        """
         return self._state is not State.CLEAN
 
     @property
     def _is_create(self) -> bool:
+        """
+        Whether this entity is pending create.
+        """
         return self._state is State.CREATE
 
     @property
     def _is_update(self) -> bool:
+        """
+        Whether this entity is pending update.
+        """
         return self._state is State.UPDATE
 
     @property
     def _is_delete(self) -> bool:
+        """
+        Whether this entity is pending delete.
+        """
         return self._state is State.DELETE
 
     @property
