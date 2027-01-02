@@ -73,10 +73,9 @@ def test_context(store: Store):
 def test_context_error(store: Store):
     session = Session(store)
 
-    with raises(RuntimeError):
-        with session:
-            Folder("New", session=session)
-            raise RuntimeError
+    with raises(RuntimeError), session:
+        Folder("New", session=session)
+        raise RuntimeError
 
     # not flushed
     assert store.log == []

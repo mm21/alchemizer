@@ -5,8 +5,9 @@ Implements identity map and unit of work solver.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING
 
 from .exceptions import EntityValidationError, ValidationError
 
@@ -42,7 +43,7 @@ class Cache:
 
     def __init__(self, session: BaseSession):
         self._session = session
-        self.entity_map = dict()
+        self.entity_map = {}
         self.dirty_set = set()
 
     def __repr__(self) -> str:

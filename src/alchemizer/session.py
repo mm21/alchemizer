@@ -6,9 +6,10 @@ cached and their changes tracked.
 from __future__ import annotations
 
 import logging
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING, Any, ClassVar, Generator, Iterable, Self, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
 from .cache import Cache
 from .state import State
@@ -182,9 +183,9 @@ class BaseSession[EntityT: BaseEntity]:
         Register this session as default, ensuring there isn't one already.
         """
         default = self.__default_scope.__default
-        assert (
-            default is None
-        ), f"Attempt to create default session {self} when default {default} already registered"
+        assert default is None, (
+            f"Attempt to create default session {self} when default {default} already registered"
+        )
         self.__default_scope.__default = self
 
     def _close(self):
@@ -229,7 +230,7 @@ class BaseSession[EntityT: BaseEntity]:
         for entity in entities_:
             if entity._is_dirty:
                 counts = index.setdefault(
-                    type(entity).__name__, {state: 0 for state in states}
+                    type(entity).__name__, dict.fromkeys(states, 0)
                 )
                 counts[entity._state] += 1
 

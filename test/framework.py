@@ -7,10 +7,11 @@ deleting a folder implicitly deletes its documents from the store.
 
 from __future__ import annotations
 
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
-from typing import Any, Generator, Sequence
+from typing import Any
 
 from alchemizer import (
     BaseDriver,
