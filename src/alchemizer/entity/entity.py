@@ -86,7 +86,7 @@ class BaseEntity[SessionT: BaseSession, ModelT: BaseEntityModel, BackingT](
 
             # sanity check: cached object can be subclass or superclass
             # - enables an entity to be equivalently instantiated using a more specific
-            # subclass, e.g. one which declaratively defines its fields
+            # subclass
             assert isinstance(entity, cls) or issubclass(cls, type(entity))
 
             if cls is not type(entity) and issubclass(cls, type(entity)):
