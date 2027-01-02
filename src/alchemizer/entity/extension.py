@@ -25,6 +25,9 @@ class Extension(ABC, ModelContainer):
     """
 
     _entity: BaseEntity
+    """
+    Entity to which this extension belongs.
+    """
 
     def __init__(self, entity: BaseEntity):
         super().__init__(entity._model)

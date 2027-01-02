@@ -502,6 +502,10 @@ class ModelContainer:
     """
 
     _model: BaseEntityModel
+    """
+    Model through which the entity's fields are accessed. An entity and its extensions
+    share the same model.
+    """
 
     def __init__(self, model: BaseEntityModel):
         self._model = model
