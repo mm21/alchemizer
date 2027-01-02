@@ -10,7 +10,12 @@ Meta-framework to facilitate development of frameworks using identity map and un
 [![Coverage](./badges/cov.svg?dummy=8484744)]()
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Preflight](https://github.com/mm21/alchemizer/actions/workflows/pyprojkit-preflight.yml/badge.svg?branch=main)](https://github.com/mm21/alchemizer/actions/workflows/pyprojkit-preflight.yml)
-[![Release](https://github.com/mm21/alchemizer/actions/workflows/pyprojkit-release.yml/badge.svg)](https://github.com/mm21/alchemizer/actions/workflows/pyprojkit-release.yml) <!-- pyprojkit-badges-end -->
+[![Release](https://github.com/mm21/alchemizer/actions/workflows/pyprojkit-release.yml/badge.svg)](https://github.com/mm21/alchemizer/actions/workflows/pyprojkit-release.yml)
+[![Docs](https://github.com/mm21/alchemizer/actions/workflows/pyprojkit-docs.yml/badge.svg)](https://github.com/mm21/alchemizer/actions/workflows/pyprojkit-docs.yml) <!-- pyprojkit-badges-end -->
+
+<!-- pyprojkit-documentation-start -->
+View the full documentation here: <https://mm21.github.io/alchemizer/>
+<!-- pyprojkit-documentation-end -->
 
 <!-- pyprojkit-toc-start -->
 - [Motivation](#motivation)
@@ -31,7 +36,7 @@ Meta-framework to facilitate development of frameworks using identity map and un
   - [Extensions](#extensions)
   - [Descriptors](#descriptors)
   - [Default session](#default-session)
-  - [Declarative subclasses](#declarative-subclasses)
+  - [Entity subclasses](#entity-subclasses)
 - [Conventions](#conventions)
 <!-- pyprojkit-toc-end -->
 
@@ -39,6 +44,7 @@ The name is a nod to [SQLAlchemy](https://github.com/sqlalchemy/sqlalchemy) and 
 
 ## Motivation
 
+<!-- pyprojkit-include-start file="doc/_motivation.md" -->
 Suppose you're wrapping a remote API, a database, or a tree of files, and you want your users to work with plain Python objects: get an object, set some attributes, and have the right calls made on their behalf. Doing this well takes the same machinery every time:
 
 - **Identity map**: asking for the same record twice should give the same object, so that changes made in one place are seen everywhere.
@@ -49,7 +55,9 @@ Suppose you're wrapping a remote API, a database, or a tree of files, and you wa
 Alchemizer provides this machinery as a set of base classes. You supply what's specific to your domain: what a record's fields are and how to fetch, create, update, and delete it. The result is a framework of your own, in the style of an ORM, for whatever backing store you have.
 
 It was extracted from [TriliumAlchemy](https://github.com/mm21/trilium-alchemy), an SDK for [Trilium Notes](https://github.com/TriliumNext/Trilium), which is built on it.
+<!-- pyprojkit-include-end -->
 
+<!-- pyprojkit-include-start file="doc/guide/getting-started.md" level=2 -->
 ## Getting started
 
 Install from PyPI:
@@ -59,7 +67,9 @@ pip install alchemizer
 ```
 
 Alchemizer requires Python 3.12+ and has no dependencies.
+<!-- pyprojkit-include-end -->
 
+<!-- pyprojkit-include-start file="doc/guide/concepts.md" level=2 -->
 ## Concepts
 
 | Class | Role |
@@ -93,7 +103,9 @@ Entities which aren't clean are *dirty*, and are tracked by the session until fl
 4. Invokes each entity's driver to create, update, or delete it, then updates the entity with the record returned by the backing store and marks it clean.
 
 Using a session as a context manager flushes it upon exit, unless an exception was raised.
+<!-- pyprojkit-include-end -->
 
+<!-- pyprojkit-include-start file="doc/guide/building-a-framework.md" level=2 -->
 ## Building a framework
 
 Here's a complete, minimal framework for users stored in a `dict`. A real one would talk to an API or database instead, but the structure is the same.
@@ -102,7 +114,6 @@ Here's a complete, minimal framework for users stored in a `dict`. A real one wo
 
 The session holds whatever your drivers need to reach the backing store. Its type parameter is your base entity class.
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_framework" part="session" show="code" -->
 ```python
 from graphlib import TopologicalSorter
 from typing import Any
@@ -117,7 +128,6 @@ class Session(BaseSession["User"]):
         super().__init__(**kwargs)
         self.db = db
 ```
-<!-- pyprojkit-example-end -->
 
 ### Driver
 
@@ -125,7 +135,6 @@ The driver performs the actual reads and writes for one entity. Its type paramet
 
 Each `flush_*` method receives the sorter used to order the flush, which most drivers can ignore; see [Customizing flush](#customizing-flush).
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_framework" part="driver" show="code" -->
 ```python
 class UserDriver(BaseDriver[Session, Record]):
     @property
@@ -151,7 +160,6 @@ class UserDriver(BaseDriver[Session, Record]):
     def flush_delete(self, sorter: TopologicalSorter) -> None:
         del self.session.db[self.user_id]
 ```
-<!-- pyprojkit-example-end -->
 
 `flush_create()` and `flush_update()` return the record as it now exists in the backing store, which becomes the entity's new backing data. If the backing store assigned the id, as it does here, the entity picks it up from the returned record.
 
@@ -159,7 +167,6 @@ class UserDriver(BaseDriver[Session, Record]):
 
 The model declares which driver to use, which field holds the id, and which fields the user may change along with their defaults for new entities.
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_framework" part="model" show="code" -->
 ```python
 class UserModel(BaseEntityModel[Record, UserDriver]):
     @property
@@ -178,7 +185,6 @@ class UserModel(BaseEntityModel[Record, UserDriver]):
     def default_fields(self) -> dict[str, Any]:
         return {"name": "", "email": ""}
 ```
-<!-- pyprojkit-example-end -->
 
 Records are converted to a `dict` of fields using `dict(record)`, which handles mappings and pydantic models. For anything else, override `to_backing_data()`.
 
@@ -186,7 +192,6 @@ Records are converted to a `dict` of fields using `dict(record)`, which handles 
 
 The entity is what your users see, so its public interface is up to you. Expose fields by reading and writing them through the model, which handles lazy loading and state tracking.
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_framework" part="entity" show="code" -->
 ```python
 class User(BaseEntity[Session, UserModel, Record]):
     def __new__(cls, user_id: str | None = None, session: Session | None = None):
@@ -223,7 +228,6 @@ class User(BaseEntity[Session, UserModel, Record]):
     def _get_session_cls(cls) -> type[Session]:
         return Session
 ```
-<!-- pyprojkit-example-end -->
 
 The identity map lookup happens in `__new__()`, so if you customize the constructor's signature, override both `__new__()` and `__init__()` and pass the id and session along as shown.
 
@@ -231,7 +235,6 @@ With more than one kind of entity, define `_get_session_cls()` once in a base cl
 
 ### Using it
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_framework" part="usage" show="code stdout" -->
 ```python
 from alchemizer import State
 
@@ -287,10 +290,11 @@ Flushed:
 {'id': 'user1', 'name': 'Ada', 'email': 'ada@example.org'}
 {'id': 'user2', 'name': 'Grace', 'email': ''}
 ```
-<!-- pyprojkit-example-end -->
 
 Entities also provide `delete()` to mark for deletion, `invalidate()` to discard cached data and pending changes, `refresh()` to reload from the backing store, and `summary()` to describe pending changes. Sessions provide `dirty_set`, `dirty_map`, and `dirty_count` to inspect what's pending.
+<!-- pyprojkit-include-end -->
 
+<!-- pyprojkit-include-start file="doc/guide/going-further.md" level=2 -->
 ## Going further
 
 These are the hooks you can override as your framework grows. All are optional.
@@ -299,7 +303,6 @@ These are the hooks you can override as your framework grows. All are optional.
 
 If an entity can't be written before another one exists, e.g. because it stores the other's id, return the other entity from `_dependencies`. Dirty dependencies are flushed first, even when the user flushes only the dependent entity.
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_dependencies" show="code" -->
 ```python
 from alchemizer import BaseEntity
 
@@ -313,7 +316,6 @@ class Post(Entity[PostModel]):
         # author's id is known by now, even if author was just created
         self._model.set_field("author_id", self.author.user_id)
 ```
-<!-- pyprojkit-example-end -->
 
 `_flush_prep()` is invoked right before an entity is created or updated, making it the place to fill in fields which depend on other entities having been flushed.
 
@@ -325,7 +327,6 @@ If a dependency is deleted, or was created and then deleted before ever being fl
 
 Override `_flush_check()` to reject changes before anything is written. Use `assert_valid()` to raise an `EntityValidationError`; these are collected across all entities being flushed and raised to the user as a single `ValidationError`, with the messages in its `errors` attribute.
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_validation" show="code" -->
 ```python
 from alchemizer import assert_valid
 
@@ -334,13 +335,11 @@ class User(Entity[UserModel]):
     def _flush_check(self):
         assert_valid("@" in self.email, f"Invalid email: {self.email}")
 ```
-<!-- pyprojkit-example-end -->
 
 ### Customizing flush
 
 Override the session's `_flush_scope()` context manager to run code around a flush. Before yielding, you can add ordering constraints beyond those implied by `_dependencies` and capture anything you'll need afterward; after yielding, all entities have been flushed.
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_flush_scope" show="code" -->
 ```python
 from contextlib import contextmanager
 
@@ -360,7 +359,6 @@ class Session(BaseSession[Entity]):
 
         self.connection.commit()
 ```
-<!-- pyprojkit-example-end -->
 
 Other session hooks:
 
@@ -374,7 +372,6 @@ If writing one entity writes another as a side effect, its driver should mark th
 
 A `StatefulExtension` holds state which is loaded and discarded along with an entity's model but isn't one of its fields: related entities, or data stored via a separate API. Create it in the entity's `_init()` hook. It's notified via `_setup()` when the entity is loaded and `_teardown()` when it's invalidated. If it reports `_is_changed`, the entity is considered dirty and the extension's `_flush()` is invoked after the entity's fields are written.
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_extension" show="code" -->
 ```python
 from alchemizer import StatefulExtension
 
@@ -402,7 +399,6 @@ class Avatar(StatefulExtension[Record]):
         self._entity.session.upload_avatar(self._entity._entity_id, self._image)
         return None
 ```
-<!-- pyprojkit-example-end -->
 
 ### Descriptors
 
@@ -412,7 +408,6 @@ For common patterns of attribute access:
 - `WriteThroughDescriptor`: exposes a field as a richer object. Assigning the object stores it and writes one of its attributes to the model field, e.g. assigning a `User` to `post.author` sets the `author_id` field.
 - `WriteOnceDescriptor`: allows an attribute to be set only once, e.g. the owner of an entity which can't be moved.
 
-<!-- pyprojkit-example-start test="test/test_examples.py::test_descriptors" show="code" -->
 ```python
 from alchemizer import EntityIdDescriptor, WriteThroughDescriptor
 
@@ -421,7 +416,6 @@ class Post(Entity[PostModel]):
     post_id = EntityIdDescriptor()
     author = WriteThroughDescriptor[User]("_author", "user_id", "author_id")
 ```
-<!-- pyprojkit-example-end -->
 
 ### Default session
 
@@ -429,10 +423,12 @@ A session created with `default=True` is used by entities instantiated without a
 
 The default is tracked per framework, i.e. per class deriving directly from `BaseSession`, so frameworks built on Alchemizer don't interfere with each other.
 
-### Declarative subclasses
+### Entity subclasses
 
 Instantiating an entity which is already cached using a subclass of its current class converts the cached object to the subclass and initializes it again. This lets you offer subclasses which describe specific records, such as a `Root` class which always maps to the record with id `root`, and have them be interchangeable with the same record obtained generically.
+<!-- pyprojkit-include-end -->
 
+<!-- pyprojkit-include-start file="doc/guide/conventions.md" level=2 -->
 ## Conventions
 
 Your entity and session classes are used by two audiences: you (the framework author) and your users. Alchemizer keeps these apart by naming:
@@ -441,3 +437,4 @@ Your entity and session classes are used by two audiences: you (the framework au
 - Members prefixed with `_`, such as `_model`, `_dependencies`, and `_flush_check()`, are for you to use and override. They stay out of your users' way, as well as out of their autocompletion and your generated API documentation.
 
 Models, drivers, and extensions aren't user-facing, so their interfaces are public.
+<!-- pyprojkit-include-end -->

@@ -32,6 +32,7 @@ rich = [
 ]
 
 [project.urls]
+Documentation = "https://mm21.github.io/alchemizer/"  # pyprojkit-managed
 homepage = "https://github.com/mm21/alchemizer"
 
 [dependency-groups]
