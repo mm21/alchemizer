@@ -36,7 +36,7 @@ View the full documentation here: <https://mm21.github.io/alchemizer/>
   - [Extensions](#extensions)
   - [Descriptors](#descriptors)
   - [Default session](#default-session)
-  - [Declarative subclasses](#declarative-subclasses)
+  - [Entity subclasses](#entity-subclasses)
 - [Conventions](#conventions)
 <!-- pyprojkit-toc-end -->
 
@@ -423,7 +423,7 @@ A session created with `default=True` is used by entities instantiated without a
 
 The default is tracked per framework, i.e. per class deriving directly from `BaseSession`, so frameworks built on Alchemizer don't interfere with each other.
 
-### Declarative subclasses
+### Entity subclasses
 
 Instantiating an entity which is already cached using a subclass of its current class converts the cached object to the subclass and initializes it again. This lets you offer subclasses which describe specific records, such as a `Root` class which always maps to the record with id `root`, and have them be interchangeable with the same record obtained generically.
 <!-- pyprojkit-include-end -->

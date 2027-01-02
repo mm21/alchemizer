@@ -138,6 +138,6 @@ A session created with `default=True` is used by entities instantiated without a
 
 The default is tracked per framework, i.e. per class deriving directly from `BaseSession`, so frameworks built on Alchemizer don't interfere with each other.
 
-## Declarative subclasses
+## Entity subclasses
 
 Instantiating an entity which is already cached using a subclass of its current class converts the cached object to the subclass and initializes it again. This lets you offer subclasses which describe specific records, such as a `Root` class which always maps to the record with id `root`, and have them be interchangeable with the same record obtained generically.
