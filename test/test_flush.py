@@ -4,10 +4,10 @@ Tests unit of work: validation, dependency ordering, and flush behavior.
 
 import logging
 
-from framework import Document, Folder, Session, Store
+from framework import Document, Folder, Record, Session, Store
 from pytest import LogCaptureFixture, raises
 
-from alchemizer import State, ValidationError
+from alchemizer import State, StatefulExtension, ValidationError
 
 
 def test_update(session: Session, store: Store):
@@ -239,3 +239,82 @@ def test_summary(session: Session):
         session._get_summary() == "(create/update/delete) 0/0/1 Document, 1/1/0 Folder"
     )
     assert session._get_summary([folder]) == "(create/update/delete) 0/1/0 Folder"
+
+
+def test_debug_log(session: Session, caplog: LogCaptureFixture):
+    Folder("New", session=session)
+
+    with caplog.at_level(logging.DEBUG, logger="alchemizer"):
+        session.flush()
+
+    assert "Flushing 1 entities: (create/update/delete) 1/0/0 Folder" in caplog.text
+
+
+def test_conflicting_id(session: Session):
+    # id assigned by store is already used by another object
+    existing = Folder(folder_id="folder1", session=session)
+    new = Folder("New", session=session)
+
+    with raises(AssertionError):
+        new.flush()
+    assert session._cache.entity_map["folder1"] is existing
+
+    # adding the same object again is a no-op
+    session._cache.add(existing)
+    assert session._cache.entity_map == {"folder1": existing}
+
+
+def test_extension_defaults(session: Session, store: Store):
+    class ReadOnly(StatefulExtension[Record]):
+        """
+        Derives state from model without having anything to flush.
+        """
+
+        tag_count: int | None = None
+
+        def _setattr(self, obj: object):
+            raise NotImplementedError
+
+        def _setup(self, model: Record | None):
+            self.tag_count = len(model["tags"]) if model else 0
+
+        def _teardown(self):
+            self.tag_count = None
+
+    class Flagged(ReadOnly):
+        """
+        Reports a change, but has no model to return upon flush.
+        """
+
+        changed: bool = True
+
+        @property
+        def _is_changed(self) -> bool:
+            return self.changed
+
+        def _teardown(self):
+            super()._teardown()
+            self.changed = False
+
+    folder = Folder(folder_id="f1", session=session)
+    read_only = ReadOnly(folder)
+    assert folder.name == "Folder 1"
+    assert read_only.tag_count == 1
+
+    # never makes the entity dirty
+    folder._check_state()
+    assert folder.state is State.CLEAN
+
+    # flushed without touching the store, leaving the model as is
+    flagged = Flagged(folder)
+    folder._check_state()
+    assert folder.state is State.UPDATE
+    session.flush()
+    assert folder.state is State.CLEAN
+    assert store.log == []
+    assert folder.name == "Folder 1"
+    assert read_only.tag_count == 1
+
+    folder.invalidate()
+    assert read_only.tag_count is None
+    assert not flagged.changed

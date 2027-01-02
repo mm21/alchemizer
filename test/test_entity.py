@@ -6,7 +6,13 @@ from framework import Document, Folder, Report, Session, Store
 from pytest import raises
 from rich.text import Text
 
-from alchemizer import EntityIdDescriptor, ReadOnlyError, State
+from alchemizer import (
+    EntityIdDescriptor,
+    ReadOnlyError,
+    State,
+    WriteOnceDescriptor,
+    WriteThroughDescriptor,
+)
 
 
 def test_identity(session: Session, store: Store):
@@ -68,6 +74,7 @@ def test_update_state(session: Session):
 
     folder.name = "Folder 1"
     assert folder.state is State.CLEAN
+    assert not folder._model.is_field_changed("name")
 
     folder.name = "Renamed"
     assert folder.state is State.UPDATE
@@ -109,6 +116,10 @@ def test_delete_state(session: Session):
 
     with raises(Exception, match="marked for delete"):
         folder.name = "Renamed again"
+
+    # extensions can't be changed either
+    with raises(Exception, match="invalid state"):
+        folder.tags = ["b"]
 
 
 def test_invalidate(session: Session, store: Store):
@@ -190,6 +201,7 @@ def test_descriptors(session: Session):
         folder.folder_id = "f2"  # type: ignore[assignment]
 
     # write through
+    assert isinstance(Document.folder, WriteThroughDescriptor)
     folder2 = Folder(folder_id="f2", session=session)
     document.folder = folder2
     assert document.folder is folder2
@@ -197,6 +209,7 @@ def test_descriptors(session: Session):
     assert document.state is State.UPDATE
 
     # write once
+    assert isinstance(Document.owner, WriteOnceDescriptor)
     assert document.owner is None
     with raises(ValueError):
         document.owner = None
@@ -265,3 +278,49 @@ def test_repr_rich(session: Session):
     # rendered text matches plain text, without markup interpretation
     assert Text.from_markup(folder.repr(rich=True)).plain == repr(folder)
     assert Text.from_markup(folder.summary(rich=True)).plain == folder.summary()
+
+
+def test_is_field_changed(session: Session):
+    folder = Folder(folder_id="f1", session=session)
+
+    # nothing to compare until changed, including before being fetched
+    assert not folder._model.is_field_changed("name")
+    assert folder.name == "Folder 1"
+    assert not folder._model.is_field_changed("name")
+
+    # nothing to compare to if not yet created
+    assert not Folder("New", session=session)._model.is_field_changed("name")
+
+
+def test_exists(session: Session):
+    folder = Folder(folder_id="f1", session=session)
+    new = Folder("New", session=session)
+
+    # unknown until fetched
+    assert not folder._model.exists
+    assert not folder._model.nexists
+    assert folder.name == "Folder 1"
+    assert folder._model.exists
+
+    assert not new._model.exists
+    assert new._model.nexists
+    session.flush()
+    assert new._model.exists
+    assert not new._model.nexists
+
+
+def test_backing_model_default(session: Session, store: Store):
+    """
+    Default policy for whether to accept a provided model, used by folders.
+    """
+    record = {"id": "f1", "name": "Provided", "tags": []}
+
+    # accepted if there's no data yet
+    folder = Folder(folder_id="f1", session=session)
+    folder._model.setup_check_init(record)
+    assert folder.name == "Provided"
+    assert store.fetch_count == 0
+
+    # ignored otherwise
+    folder._model.setup_check_init({**record, "name": "Ignored"})
+    assert folder.name == "Provided"
